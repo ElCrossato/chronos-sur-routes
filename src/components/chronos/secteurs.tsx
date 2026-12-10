@@ -55,8 +55,8 @@ function Formulaire({ initial, onFini }: { initial: Rta | null; onFini: () => vo
         ))}
       </div>
       <dl className="grid grid-cols-2 gap-2 rounded-md bg-muted p-2 text-sm" aria-live="polite">
-        <div><dt className="text-xs">10 % à parcourir</dt><dd className="font-mono font-semibold">{c.metresCible.toLocaleString("fr-CA")} m = {km2(c.kmCible)} km</dd></div>
-        <div><dt className="text-xs">Arrêts (10 %)</dt><dd className="font-mono font-semibold">{c.totalArrets}</dd></div>
+        <div><dt className="text-xs">10 % ÷ 2 à parcourir</dt><dd className="font-mono font-semibold">{c.metresCible.toLocaleString("fr-CA")} m = {km2(c.kmCible)} km</dd></div>
+        <div><dt className="text-xs">Arrêts (10 %, sans BPCOM)</dt><dd className="font-mono font-semibold">{c.totalArrets}</dd></div>
       </dl>
       <div className="flex gap-2">
         <Button type="submit" disabled={!valide}>{initial ? "Enregistrer" : "Ajouter le RTA"}</Button>
@@ -119,7 +119,7 @@ export function PanneauSecteurs() {
                   <tr className="border-t"><th scope="row" className="py-1 text-left font-sans font-normal">Distance</th><td className="text-right">{r.metres.toLocaleString("fr-CA")} m</td><td className="text-right font-semibold">{km2(c.kmCible)} km</td></tr>
                   <tr className="border-t"><th scope="row" className="py-1 text-left font-sans font-normal">Boîtes à relais</th><td className="text-right">{r.relais}</td><td className="text-right">{c.arrets.relais}</td></tr>
                   <tr className="border-t"><th scope="row" className="py-1 text-left font-sans font-normal">SLB</th><td className="text-right">{r.slb}</td><td className="text-right">{c.arrets.slb}</td></tr>
-                  <tr className="border-t"><th scope="row" className="py-1 text-left font-sans font-normal">BPCOM</th><td className="text-right">{r.bpcom}</td><td className="text-right">{c.arrets.bpcom}</td></tr>
+                  <tr className="border-t"><th scope="row" className="py-1 text-left font-sans font-normal">BPCOM <span className="text-xs text-muted-foreground">(non compté)</span></th><td className="text-right">{r.bpcom}</td><td className="text-right text-muted-foreground">—</td></tr>
                   <tr className="border-t"><th scope="row" className="py-1 text-left font-sans font-normal">PickUp client</th><td className="text-right">{r.pickup}</td><td className="text-right">{c.arrets.pickup}</td></tr>
                   <tr className="border-t"><th scope="row" className="py-1 text-left font-sans font-semibold">Total arrêts</th><td /><td className="text-right font-semibold">{c.totalArrets}</td></tr>
                 </tbody>

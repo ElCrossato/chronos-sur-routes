@@ -5,7 +5,7 @@ Application mobile (Android, installable depuis Chrome) pour les chronos de mesu
 - **Bureau et équipe** : bureau (ex. B145), dépôt (ex. Aéroport 1), ville, agent 1 et agent 2.
 - **Artères principales** : rue/boulevard + intersection A et B. La distance de chaque sens (A → B et B → A) est calculée automatiquement par **Google Maps** (2 décimales) et peut être corrigée à la main.
 - **Chrono d'artères** : choix d'une ou plusieurs artères/sens dans l'ordre voulu, **Commencer**, **Pause/Reprendre**, **Suivant** (enregistre le temps et repart à 0 pour l'artère suivante), **Arrêter** pour la dernière.
-- **Secteurs (RTA)** : mètres GéoRoute, boîtes à relais, SLB, BPCOM, PickUp client. Calcul automatique du 10 % (arrondi à l'unité supérieure) → km à parcourir et nombre d'arrêts.
+- **Secteurs (RTA)** : mètres GéoRoute, boîtes à relais, SLB, BPCOM, PickUp client. Calcul automatique : distance = 10 % des mètres GéoRoute divisé par 2 ; arrêts = 10 % de chaque type (arrondis à l'unité supérieure).
 - **Chrono de secteur** : choix du RTA, avec ou sans arrêts, le GPS mesure la distance parcourue ; le chrono **s'arrête automatiquement** quand la distance est atteinte et garde le trajet.
 - **Rapport** : par date, imprimable (ou « Enregistrer en PDF » depuis l'impression Android), envoi par courriel, trajet inclus ou non. Moyenne par artère des 2 sens (temps moyen et km/h).
 - Chaque chrono garde la date, l'heure de début et l'heure de fin ; on peut refaire un chrono plusieurs fois et supprimer ceux qui ne servent plus.

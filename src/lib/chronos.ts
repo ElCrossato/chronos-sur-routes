@@ -103,6 +103,7 @@ export const arrondi2 = (n: number) => Math.round(n * 100) / 100;
 export const dixPourcent = (n: number) => Math.ceil(Math.max(0, n) * 0.1 - 1e-9);
 
 export function calculRta(r: Rta) {
+  // Distance : 10 % des mètres GéoRoute, divisé par 2, arrondi au mètre supérieur.
   const metresCible = Math.ceil((Math.max(0, r.metres) * 0.1) / 2 - 1e-9);
   const kmCible = arrondi2(metresCible / 1000);
   const arrets = {
@@ -111,7 +112,8 @@ export function calculRta(r: Rta) {
     bpcom: dixPourcent(r.bpcom),
     pickup: dixPourcent(r.pickup),
   };
-  const totalArrets = arrets.relais + arrets.slb + arrets.bpcom + arrets.pickup;
+  // Les BPCOM sont saisis pour référence mais n'entrent PAS dans le nombre d'arrêts.
+  const totalArrets = arrets.relais + arrets.slb + arrets.pickup;
   return { metresCible, kmCible, arrets, totalArrets };
 }
 

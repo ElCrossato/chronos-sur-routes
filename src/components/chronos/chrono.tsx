@@ -191,7 +191,7 @@ function ChronoActif({ gps }: { gps: EtatGps }) {
         <ul className="grid grid-cols-4 gap-1 text-center text-xs" aria-label="Arrêts à faire">
           <li className="rounded border p-1">Relais<br /><b className="text-base">{calc.arrets.relais}</b></li>
           <li className="rounded border p-1">SLB<br /><b className="text-base">{calc.arrets.slb}</b></li>
-          <li className="rounded border p-1">BPCOM<br /><b className="text-base">{calc.arrets.bpcom}</b></li>
+          <li className="rounded border border-dashed p-1 text-muted-foreground">BPCOM<br /><b className="text-base">—</b><br /><span className="text-[10px]">non compté</span></li>
           <li className="rounded border p-1">PickUp<br /><b className="text-base">{calc.arrets.pickup}</b></li>
         </ul>
       )}
@@ -301,7 +301,7 @@ function LanceurSecteur() {
         <ul className="grid grid-cols-4 gap-1 text-center text-xs" aria-label="Détail des arrêts">
           <li className="rounded border p-1">Relais<br /><b className="text-base">{calc.arrets.relais}</b></li>
           <li className="rounded border p-1">SLB<br /><b className="text-base">{calc.arrets.slb}</b></li>
-          <li className="rounded border p-1">BPCOM<br /><b className="text-base">{calc.arrets.bpcom}</b></li>
+          <li className="rounded border border-dashed p-1 text-muted-foreground">BPCOM<br /><b className="text-base">—</b><br /><span className="text-[10px]">non compté</span></li>
           <li className="rounded border p-1">PickUp<br /><b className="text-base">{calc.arrets.pickup}</b></li>
         </ul>
       )}
