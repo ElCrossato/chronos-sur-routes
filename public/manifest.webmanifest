@@ -1,0 +1,11 @@
+{
+  "name": "Chronos sur Routes",
+  "short_name": "Chronos",
+  "lang": "fr-CA",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#991b1b",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
