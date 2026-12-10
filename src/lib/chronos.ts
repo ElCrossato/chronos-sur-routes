@@ -103,7 +103,7 @@ export const arrondi2 = (n: number) => Math.round(n * 100) / 100;
 export const dixPourcent = (n: number) => Math.ceil(Math.max(0, n) * 0.1 - 1e-9);
 
 export function calculRta(r: Rta) {
-  const metresCible = dixPourcent(r.metres);
+  const metresCible = Math.ceil((Math.max(0, r.metres) * 0.1) / 2 - 1e-9);
   const kmCible = arrondi2(metresCible / 1000);
   const arrets = {
     relais: dixPourcent(r.relais),
