@@ -6,16 +6,19 @@
  *             chronos_bureaux/{BUREAU}/rtas/{id}
  *             chronos_bureaux/{BUREAU}/rtaRuns/{id}   (trace : [{lat,lng}])
  * Le chrono en cours (session) reste local à l'appareil.
+ * Tous les bureaux trouvés dans Firebase sont ajoutés à la liste des bureaux de l'appareil,
+ * pour retrouver les anciens chronos d'un autre bureau. Seul le bureau actif est synchronisé en continu.
  */
 import { collection, deleteDoc, doc, onSnapshot, setDoc, type Unsubscribe } from "firebase/firestore";
 import { connexion, db } from "./firebase";
-import { useChronos, type Donnees, type RtaRun } from "./chronos";
+import { codeBureau, useChronos, type Donnees, type Parametres, type RtaRun } from "./chronos";
 
 type Coll = "arteres" | "arteresRuns" | "rtas" | "rtaRuns";
 const COLLS: Coll[] = ["arteres", "arteresRuns", "rtas", "rtaRuns"];
 
 let distant = false;
 let bureauCourant = "";
+let actifCourant = "";
 let ecoutes: Unsubscribe[] = [];
 
 const versFs = (c: Coll, r: { id: string }) =>
@@ -29,7 +32,7 @@ function depuisFs(c: Coll, data: Record<string, unknown>) {
   return data;
 }
 
-const idBureau = (b: string) => b.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "_") || "SANS_BUREAU";
+const idBureau = codeBureau;
 
 function ecouter(bureau: string) {
   ecoutes.forEach((u) => u());
@@ -66,22 +69,47 @@ async function pousser(prev: Donnees, next: Donnees) {
   }
 }
 
+const vide = (d: Donnees) =>
+  ({ ...d, arteres: [], arteresRuns: [], rtas: [], rtaRuns: [], parametres: { ...d.parametres, bureau: "" } }) as Donnees;
+
+/** Envoie les données locales du bureau actif puis écoute ses changements dans Firebase. */
+async function brancherBureauActif() {
+  const etat = useChronos.getState();
+  bureauCourant = etat.parametres.bureau;
+  actifCourant = etat.actifId;
+  if (bureauCourant.trim()) await pousser(vide(etat), etat).catch(() => undefined);
+  if (useChronos.getState().actifId === actifCourant) ecouter(bureauCourant);
+}
+
+/** Liste des bureaux déjà enregistrés dans Firebase (par n'importe quel appareil). */
+function ecouterListeBureaux() {
+  if (!db) return;
+  onSnapshot(collection(db, "chronos_bureaux"), (snap) => {
+    const liste: Parametres[] = [];
+    for (const d of snap.docs) {
+      const p = d.data().parametres as Partial<Parametres> | undefined;
+      if (p && typeof p.bureau === "string" && p.bureau.trim()) {
+        liste.push({ bureau: p.bureau, depot: p.depot ?? "", ville: p.ville ?? "", agent1: p.agent1 ?? "", agent2: p.agent2 ?? "" });
+      }
+    }
+    if (liste.length) useChronos.getState().importerBureaux(liste);
+  });
+}
+
 export async function demarrerSync() {
   if (!db) return;
   const uid = await connexion();
   if (!uid) return;
-  bureauCourant = useChronos.getState().parametres.bureau;
-  // Premier envoi des données locales existantes, puis écoute.
-  const etat = useChronos.getState();
-  await pousser({ ...etat, arteres: [], arteresRuns: [], rtas: [], rtaRuns: [], parametres: { ...etat.parametres, bureau: "" } } as Donnees, etat).catch(() => undefined);
-  ecouter(bureauCourant);
+  await brancherBureauActif();
+  ecouterListeBureaux();
   useChronos.subscribe((s, p) => {
-    if (s.parametres.bureau !== bureauCourant) {
-      bureauCourant = s.parametres.bureau;
-      ecouter(bureauCourant);
+    if (s.actifId !== actifCourant || s.parametres.bureau !== bureauCourant) {
+      // Changement de bureau (ou de code de bureau) : on rebranche la synchro.
+      brancherBureauActif().catch(() => undefined);
       return;
     }
     if (distant) return;
+    if (s.actifId !== p.actifId) return;
     pousser(p, s).catch(() => undefined);
   });
 }

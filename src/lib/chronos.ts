@@ -38,7 +38,6 @@ export interface Rta {
   metres: number;
   relais: number;
   slb: number;
-  bpcom: number;
   pickup: number;
 }
 
@@ -85,6 +84,7 @@ export interface SessionSecteur extends SessionBase {
 
 export type Session = SessionArtere | SessionSecteur;
 
+/** Vue de travail : les données du bureau actif + le chrono en cours. */
 export interface Donnees {
   version: 1;
   parametres: Parametres;
@@ -109,10 +109,8 @@ export function calculRta(r: Rta) {
   const arrets = {
     relais: dixPourcent(r.relais),
     slb: dixPourcent(r.slb),
-    bpcom: dixPourcent(r.bpcom),
     pickup: dixPourcent(r.pickup),
   };
-  // Les BPCOM sont saisis pour référence mais n'entrent PAS dans le nombre d'arrêts.
   const totalArrets = arrets.relais + arrets.slb + arrets.pickup;
   return { metresCible, kmCible, arrets, totalArrets };
 }
@@ -191,76 +189,146 @@ function arrondi6(n: number) {
   return Math.round(n * 1e6) / 1e6;
 }
 
+/* ---------- Bureaux ---------- */
+
+/** Toutes les données d'un bureau (artères, RTA et leurs chronos). */
+export interface Bureau {
+  id: string;
+  parametres: Parametres;
+  arteres: Artere[];
+  arteresRuns: ArtereRun[];
+  rtas: Rta[];
+  rtaRuns: RtaRun[];
+}
+
+export interface BureauResume {
+  id: string;
+  parametres: Parametres;
+  nbChronos: number;
+}
+
+interface Stocke {
+  version: 2;
+  bureaux: Bureau[];
+  actifId: string;
+  session: Session | null;
+  /** Codes de bureaux retirés de cet appareil (leurs données restent dans Firebase). */
+  retires?: string[];
+}
+
+export const codeBureau = (b: string) => b.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "_") || "SANS_BUREAU";
+
+export const nomBureau = (p: Parametres) =>
+  [p.bureau.trim() || "Bureau ?", p.depot.trim()].filter(Boolean).join(" · ");
+
+function sansBpcom(rtas: Rta[]): Rta[] {
+  return rtas.map((r) => ({ id: r.id, code: r.code, metres: r.metres, relais: r.relais, slb: r.slb, pickup: r.pickup }));
+}
+
+function bureauDepuis(d: Omit<Donnees, "version" | "session">, id = uid()): Bureau {
+  return { id, parametres: d.parametres, arteres: d.arteres, arteresRuns: d.arteresRuns, rtas: sansBpcom(d.rtas), rtaRuns: d.rtaRuns };
+}
+
+function exempleStocke(): Stocke {
+  const e = exemple();
+  const b = bureauDepuis(e);
+  return { version: 2, bureaux: [b], actifId: b.id, session: null };
+}
+
 /* ---------- Persistance (navigateur) ---------- */
 
 export const STORAGE_KEY = "chronos-sur-routes:v1";
 
-function valide(x: unknown): x is Donnees {
+function estBureau(x: unknown): x is Bureau {
   if (!x || typeof x !== "object") return false;
-  const d = x as Partial<Donnees>;
-  return (
-    d.version === 1 &&
-    !!d.parametres &&
-    Array.isArray(d.arteres) &&
-    Array.isArray(d.arteresRuns) &&
-    Array.isArray(d.rtas) &&
-    Array.isArray(d.rtaRuns)
-  );
+  const b = x as Partial<Bureau>;
+  return typeof b.id === "string" && !!b.parametres && Array.isArray(b.arteres) && Array.isArray(b.arteresRuns) && Array.isArray(b.rtas) && Array.isArray(b.rtaRuns);
+}
+
+/** Lit le format actuel (v2) ou migre l'ancien format à un seul bureau (v1). */
+function normaliser(x: unknown): Stocke | null {
+  if (!x || typeof x !== "object") return null;
+  const d = x as Record<string, unknown>;
+  if (d.version === 2 && Array.isArray(d.bureaux) && d.bureaux.length > 0 && d.bureaux.every(estBureau)) {
+    const bureaux = (d.bureaux as Bureau[]).map((b) => ({ ...b, rtas: sansBpcom(b.rtas) }));
+    const actifId = typeof d.actifId === "string" && bureaux.some((b) => b.id === d.actifId) ? d.actifId : bureaux[0].id;
+    const retires = Array.isArray(d.retires) ? (d.retires as unknown[]).filter((x): x is string => typeof x === "string") : [];
+    return { version: 2, bureaux, actifId, session: (d.session as Session | null) ?? null, retires };
+  }
+  const v1 = x as Partial<Donnees>;
+  if (v1.version === 1 && v1.parametres && Array.isArray(v1.arteres) && Array.isArray(v1.arteresRuns) && Array.isArray(v1.rtas) && Array.isArray(v1.rtaRuns)) {
+    const b = bureauDepuis(v1 as Donnees);
+    return { version: 2, bureaux: [b], actifId: b.id, session: v1.session ?? null };
+  }
+  return null;
 }
 
 type EtatStockage = "ok" | "indisponible" | "illisible" | "echec";
 
-function lire(): { data: Donnees; etat: EtatStockage } {
+function lire(): { data: Stocke; etat: EtatStockage } {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw === null) return { data: exemple(), etat: "ok" };
-    const parsed: unknown = JSON.parse(raw);
-    if (valide(parsed)) return { data: { ...parsed, session: parsed.session ?? null }, etat: "ok" };
-    return { data: exemple(), etat: "illisible" };
+    if (raw === null) return { data: exempleStocke(), etat: "ok" };
+    const n = normaliser(JSON.parse(raw));
+    if (n) return { data: n, etat: "ok" };
+    return { data: exempleStocke(), etat: "illisible" };
   } catch {
-    return { data: exemple(), etat: "indisponible" };
+    return { data: exempleStocke(), etat: "indisponible" };
   }
 }
 
-const initial = lire();
+function actif(st: Stocke): Bureau {
+  return st.bureaux.find((b) => b.id === st.actifId) ?? st.bureaux[0];
+}
+
+function vue(st: Stocke): Donnees {
+  const b = actif(st);
+  return { version: 1, parametres: b.parametres, arteres: b.arteres, arteresRuns: b.arteresRuns, rtas: b.rtas, rtaRuns: b.rtaRuns, session: st.session };
+}
+
+function resumes(st: Stocke): BureauResume[] {
+  return st.bureaux.map((b) => ({ id: b.id, parametres: b.parametres, nbChronos: b.arteresRuns.length + b.rtaRuns.length }));
+}
+
+function etatDepuis(st: Stocke) {
+  return { ...vue(st), bureaux: resumes(st), actifId: actif(st).id };
+}
 
 interface Store extends Donnees {
+  bureaux: BureauResume[];
+  actifId: string;
   stockage: EtatStockage;
+  /** Modifie les données du bureau actif (et le chrono en cours). */
   maj: (fn: (d: Donnees) => Donnees) => void;
   recharger: () => void;
+  ajouterBureau: (p: Parametres) => string;
+  /** Ajoute (sans changer de bureau actif) les bureaux trouvés dans Firebase. */
+  importerBureaux: (liste: Parametres[]) => void;
+  choisirBureau: (id: string) => void;
+  supprimerBureau: (id: string) => void;
 }
 
-function extraire(s: Store): Donnees {
-  return {
-    version: 1,
-    parametres: s.parametres,
-    arteres: s.arteres,
-    arteresRuns: s.arteresRuns,
-    rtas: s.rtas,
-    rtaRuns: s.rtaRuns,
-    session: s.session,
-  };
-}
+const initial = lire();
+let courant: Stocke = initial.data;
 
-export const useChronos = create<Store>((set, get) => ({
-  ...initial.data,
-  stockage: initial.etat,
-  maj: (fn) => {
-    const actuel = get();
-    let base = extraire(actuel);
-    if (actuel.stockage === "ok") {
+export const useChronos = create<Store>((set, get) => {
+  /** Applique un changement au stockage complet puis l'enregistre. */
+  const ecrire = (fn: (st: Stocke) => Stocke) => {
+    const etat = get().stockage;
+    let base = courant;
+    if (etat === "ok") {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
-          const p: unknown = JSON.parse(raw);
-          if (valide(p)) base = { ...p, session: p.session ?? null };
+          const n = normaliser(JSON.parse(raw));
+          if (n) base = n;
         }
       } catch {
         /* garde la version en mémoire */
       }
     }
     const next = fn(base);
-    let stockage: EtatStockage = actuel.stockage;
+    let stockage: EtatStockage = etat;
     if (stockage !== "illisible") {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -269,13 +337,67 @@ export const useChronos = create<Store>((set, get) => ({
         stockage = "echec";
       }
     }
-    set({ ...next, stockage });
-  },
-  recharger: () => {
-    const r = lire();
-    if (r.etat === "ok") set({ ...r.data, stockage: "ok" });
-  },
-}));
+    courant = next;
+    set({ ...etatDepuis(next), stockage });
+  };
+  return {
+    ...etatDepuis(initial.data),
+    stockage: initial.etat,
+    maj: (fn) =>
+      ecrire((st) => {
+        const b = actif(st);
+        const n = fn(vue(st));
+        const nb: Bureau = { ...b, parametres: n.parametres, arteres: n.arteres, arteresRuns: n.arteresRuns, rtas: n.rtas, rtaRuns: n.rtaRuns };
+        return { ...st, bureaux: st.bureaux.map((x) => (x.id === b.id ? nb : x)), session: n.session };
+      }),
+    recharger: () => {
+      const r = lire();
+      if (r.etat === "ok") {
+        courant = r.data;
+        set({ ...etatDepuis(r.data), stockage: "ok" });
+      }
+    },
+    ajouterBureau: (p) => {
+      const id = uid();
+      ecrire((st) => ({
+        ...st,
+        bureaux: [...st.bureaux, { id, parametres: p, arteres: [], arteresRuns: [], rtas: [], rtaRuns: [] }],
+        actifId: st.session ? st.actifId : id,
+        retires: (st.retires ?? []).filter((c) => c !== codeBureau(p.bureau)),
+      }));
+      return id;
+    },
+    importerBureaux: (liste) =>
+      ecrire((st) => {
+        const connus = new Set([...st.bureaux.map((b) => codeBureau(b.parametres.bureau)), ...(st.retires ?? [])]);
+        const nouveaux: Bureau[] = [];
+        for (const p of liste) {
+          const c = codeBureau(p.bureau);
+          if (!p.bureau.trim() || connus.has(c)) continue;
+          connus.add(c);
+          nouveaux.push({ id: uid(), parametres: p, arteres: [], arteresRuns: [], rtas: [], rtaRuns: [] });
+        }
+        if (!nouveaux.length) return st;
+        // Remplace le bureau vide de départ s'il n'a jamais été utilisé.
+        const vide = (b: Bureau) => !b.parametres.bureau.trim() && !b.arteres.length && !b.rtas.length && !b.arteresRuns.length && !b.rtaRuns.length;
+        const garder = st.bureaux.filter((b) => !(vide(b) && !st.session));
+        const bureaux = [...garder, ...nouveaux];
+        const actifId = bureaux.some((b) => b.id === st.actifId) ? st.actifId : bureaux[0].id;
+        return { ...st, bureaux, actifId };
+      }),
+    choisirBureau: (id) =>
+      ecrire((st) => (st.session || !st.bureaux.some((b) => b.id === id) ? st : { ...st, actifId: id })),
+    supprimerBureau: (id) =>
+      ecrire((st) => {
+        if (st.bureaux.length <= 1) return st;
+        if (st.session && st.actifId === id) return st;
+        const retire = st.bureaux.find((b) => b.id === id);
+        const bureaux = st.bureaux.filter((b) => b.id !== id);
+        const retires = retire && retire.parametres.bureau.trim() ? [...(st.retires ?? []), codeBureau(retire.parametres.bureau)] : st.retires ?? [];
+        return { ...st, bureaux, actifId: st.actifId === id ? bureaux[0].id : st.actifId, retires };
+      }),
+  };
+});
 
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {

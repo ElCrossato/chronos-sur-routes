@@ -18,6 +18,7 @@ import {
   vitesse,
   type Sens,
 } from "@/lib/chronos";
+import { ChoixBureau } from "./bureaux";
 import { moyenneArtere } from "./arteres";
 import { TraceAuto as Trace } from "./carte-google";
 
@@ -72,7 +73,7 @@ export function PanneauRapport() {
     for (const t of rtasAvec) {
       const c = calculRta(t);
       l.push(`RTA ${t.code} — ${t.metres} m GéoRoute → ${km2(c.kmCible)} km à parcourir`);
-      l.push(`  Relais ${t.relais} (${c.arrets.relais}) | SLB ${t.slb} (${c.arrets.slb}) | BPCOM ${t.bpcom} (non compté) | PickUp ${t.pickup} (${c.arrets.pickup}) | Arrêts 10 % : ${c.totalArrets}`);
+      l.push(`  Relais ${t.relais} (${c.arrets.relais}) | SLB ${t.slb} (${c.arrets.slb}) | PickUp ${t.pickup} (${c.arrets.pickup}) | Arrêts 10 % : ${c.totalArrets}`);
       for (const r of sR.filter((x) => x.rtaId === t.id)) {
         l.push(`  ${dateFr(r.debut)} ${heureFr(r.debut)}-${heureFr(r.fin)} | ${r.avecArrets ? `avec ${r.arretsPrevus} arrêts` : "sans arrêts"} | ${km2(r.kmParcourus)} km | ${duree(r.dureeSec)} | ${v1(vitesse(r.kmParcourus, r.dureeSec))} km/h`);
         if (avecTrajet && r.trace.length > 1) l.push(`    Trajet : ${lienTrajet(r.trace)}`);
@@ -98,6 +99,7 @@ export function PanneauRapport() {
     <section aria-labelledby="rapport-titre" className="flex flex-col gap-4">
       <h2 id="rapport-titre" className="text-lg font-semibold print:hidden">Rapport</h2>
       <div className="grid gap-3 rounded-lg border p-3 print:hidden" data-pdf-exclude>
+        <ChoixBureau id="rapport-bureau" label="Bureau" />
         <div className="grid gap-1.5">
           <Label htmlFor="rapport-jour">Date des chronos</Label>
           <NativeSelect id="rapport-jour" value={jour} onChange={(e) => setJour(e.target.value)}>
@@ -181,12 +183,12 @@ export function PanneauRapport() {
                   <thead>
                     <tr className="border-b text-left">
                       <th scope="col" className="py-1">Données</th><th scope="col" className="text-right">Mètres</th><th scope="col" className="text-right">Relais</th>
-                      <th scope="col" className="text-right">SLB</th><th scope="col" className="text-right">BPCOM (non compté)</th><th scope="col" className="text-right">PickUp</th>
+                      <th scope="col" className="text-right">SLB</th><th scope="col" className="text-right">PickUp</th>
                     </tr>
                   </thead>
                   <tbody className="font-mono">
-                    <tr className="border-b"><th scope="row" className="py-1 text-left font-sans font-normal">Total</th><td className="text-right">{t.metres.toLocaleString("fr-CA")}</td><td className="text-right">{t.relais}</td><td className="text-right">{t.slb}</td><td className="text-right">{t.bpcom}</td><td className="text-right">{t.pickup}</td></tr>
-                    <tr><th scope="row" className="py-1 text-left font-sans font-normal">Cible (10 %, distance ÷ 2)</th><td className="text-right">{c.metresCible.toLocaleString("fr-CA")} ({km2(c.kmCible)} km)</td><td className="text-right">{c.arrets.relais}</td><td className="text-right">{c.arrets.slb}</td><td className="text-right">—</td><td className="text-right">{c.arrets.pickup}</td></tr>
+                    <tr className="border-b"><th scope="row" className="py-1 text-left font-sans font-normal">Total</th><td className="text-right">{t.metres.toLocaleString("fr-CA")}</td><td className="text-right">{t.relais}</td><td className="text-right">{t.slb}</td><td className="text-right">{t.pickup}</td></tr>
+                    <tr><th scope="row" className="py-1 text-left font-sans font-normal">Cible (10 %, distance ÷ 2)</th><td className="text-right">{c.metresCible.toLocaleString("fr-CA")} ({km2(c.kmCible)} km)</td><td className="text-right">{c.arrets.relais}</td><td className="text-right">{c.arrets.slb}</td><td className="text-right">{c.arrets.pickup}</td></tr>
                   </tbody>
                 </table>
                 <table className="w-full text-xs">

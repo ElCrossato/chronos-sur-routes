@@ -26,6 +26,7 @@ import {
   type Sens,
 } from "@/lib/chronos";
 import { Cadran, Trace } from "./visuels";
+import { ChoixBureau } from "./bureaux";
 
 export type EtatGps = "inactif" | "recherche" | "actif" | "refuse" | "indisponible";
 
@@ -188,10 +189,9 @@ function ChronoActif({ gps }: { gps: EtatGps }) {
         <div className="rounded-md border p-2"><dt className="text-xs text-muted-foreground">Vitesse moy.</dt><dd className="font-mono font-semibold">{v1(vitesse(gpsKm, sec))} km/h</dd></div>
       </dl>
       {session.avecArrets && calc && (
-        <ul className="grid grid-cols-4 gap-1 text-center text-xs" aria-label="Arrêts à faire">
+        <ul className="grid grid-cols-3 gap-1 text-center text-xs" aria-label="Arrêts à faire">
           <li className="rounded border p-1">Relais<br /><b className="text-base">{calc.arrets.relais}</b></li>
           <li className="rounded border p-1">SLB<br /><b className="text-base">{calc.arrets.slb}</b></li>
-          <li className="rounded border border-dashed p-1 text-muted-foreground">BPCOM<br /><b className="text-base">—</b><br /><span className="text-[10px]">non compté</span></li>
           <li className="rounded border p-1">PickUp<br /><b className="text-base">{calc.arrets.pickup}</b></li>
         </ul>
       )}
@@ -298,10 +298,9 @@ function LanceurSecteur() {
         <div className="rounded-md border p-3"><dt className="text-xs text-muted-foreground">Arrêts</dt><dd className="font-mono text-2xl font-semibold">{avecArrets ? calc.totalArrets : 0}</dd></div>
       </dl>
       {avecArrets && (
-        <ul className="grid grid-cols-4 gap-1 text-center text-xs" aria-label="Détail des arrêts">
+        <ul className="grid grid-cols-3 gap-1 text-center text-xs" aria-label="Détail des arrêts">
           <li className="rounded border p-1">Relais<br /><b className="text-base">{calc.arrets.relais}</b></li>
           <li className="rounded border p-1">SLB<br /><b className="text-base">{calc.arrets.slb}</b></li>
-          <li className="rounded border border-dashed p-1 text-muted-foreground">BPCOM<br /><b className="text-base">—</b><br /><span className="text-[10px]">non compté</span></li>
           <li className="rounded border p-1">PickUp<br /><b className="text-base">{calc.arrets.pickup}</b></li>
         </ul>
       )}
@@ -319,6 +318,7 @@ export function PanneauChrono({ gps }: { gps: EtatGps }) {
   return (
     <section aria-labelledby="lanceur-titre" className="flex flex-col gap-4">
       <h2 id="lanceur-titre" className="text-lg font-semibold">Nouveau chrono</h2>
+      <ChoixBureau />
       <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Type de chrono">
         {(["arteres", "secteur"] as const).map((m) => (
           <button

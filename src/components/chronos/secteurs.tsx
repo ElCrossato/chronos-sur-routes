@@ -14,7 +14,6 @@ const CHAMPS: { k: keyof Omit<Rta, "id" | "code">; label: string }[] = [
   { k: "metres", label: "Mètres (GéoRoute)" },
   { k: "relais", label: "Boîtes à relais" },
   { k: "slb", label: "SLB" },
-  { k: "bpcom", label: "BPCOM" },
   { k: "pickup", label: "PickUp client" },
 ];
 
@@ -25,11 +24,10 @@ function Formulaire({ initial, onFini }: { initial: Rta | null; onFini: () => vo
     metres: initial ? String(initial.metres) : "",
     relais: initial ? String(initial.relais) : "",
     slb: initial ? String(initial.slb) : "",
-    bpcom: initial ? String(initial.bpcom) : "",
     pickup: initial ? String(initial.pickup) : "",
   });
   const n = (v: string) => Math.max(0, Math.floor(Number(v.replace(/\s/g, "").replace(",", ".")) || 0));
-  const apercu: Rta = { id: "x", code: f.code, metres: n(f.metres), relais: n(f.relais), slb: n(f.slb), bpcom: n(f.bpcom), pickup: n(f.pickup) };
+  const apercu: Rta = { id: "x", code: f.code, metres: n(f.metres), relais: n(f.relais), slb: n(f.slb), pickup: n(f.pickup) };
   const c = calculRta(apercu);
   const valide = f.code.trim() !== "" && apercu.metres > 0;
   const soumettre = (e: FormEvent) => {
@@ -56,7 +54,7 @@ function Formulaire({ initial, onFini }: { initial: Rta | null; onFini: () => vo
       </div>
       <dl className="grid grid-cols-2 gap-2 rounded-md bg-muted p-2 text-sm" aria-live="polite">
         <div><dt className="text-xs">10 % ÷ 2 à parcourir</dt><dd className="font-mono font-semibold">{c.metresCible.toLocaleString("fr-CA")} m = {km2(c.kmCible)} km</dd></div>
-        <div><dt className="text-xs">Arrêts (10 %, sans BPCOM)</dt><dd className="font-mono font-semibold">{c.totalArrets}</dd></div>
+        <div><dt className="text-xs">Arrêts (10 %)</dt><dd className="font-mono font-semibold">{c.totalArrets}</dd></div>
       </dl>
       <div className="flex gap-2">
         <Button type="submit" disabled={!valide}>{initial ? "Enregistrer" : "Ajouter le RTA"}</Button>
@@ -119,7 +117,6 @@ export function PanneauSecteurs() {
                   <tr className="border-t"><th scope="row" className="py-1 text-left font-sans font-normal">Distance</th><td className="text-right">{r.metres.toLocaleString("fr-CA")} m</td><td className="text-right font-semibold">{km2(c.kmCible)} km</td></tr>
                   <tr className="border-t"><th scope="row" className="py-1 text-left font-sans font-normal">Boîtes à relais</th><td className="text-right">{r.relais}</td><td className="text-right">{c.arrets.relais}</td></tr>
                   <tr className="border-t"><th scope="row" className="py-1 text-left font-sans font-normal">SLB</th><td className="text-right">{r.slb}</td><td className="text-right">{c.arrets.slb}</td></tr>
-                  <tr className="border-t"><th scope="row" className="py-1 text-left font-sans font-normal">BPCOM <span className="text-xs text-muted-foreground">(non compté)</span></th><td className="text-right">{r.bpcom}</td><td className="text-right text-muted-foreground">—</td></tr>
                   <tr className="border-t"><th scope="row" className="py-1 text-left font-sans font-normal">PickUp client</th><td className="text-right">{r.pickup}</td><td className="text-right">{c.arrets.pickup}</td></tr>
                   <tr className="border-t"><th scope="row" className="py-1 text-left font-sans font-semibold">Total arrêts</th><td /><td className="text-right font-semibold">{c.totalArrets}</td></tr>
                 </tbody>
