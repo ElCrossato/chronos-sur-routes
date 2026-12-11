@@ -161,12 +161,16 @@ const AIDE: Record<string, string> = {
   "permission-denied": "Firestore refuse l'accès. Publiez les règles du fichier firestore.rules (console Firebase > Firestore > Règles).",
   "not-found": "La base Firestore n'existe pas encore. Console Firebase > Firestore Database > Créer une base de données.",
   "failed-precondition": "La base Firestore n'est pas prête. Console Firebase > Firestore Database > Créer une base de données.",
+  "lent-auth":
+    "La connexion à Firebase Authentication ne répond pas. Vérifiez le réseau (Wi-Fi d'entreprise ou VPN qui bloque Google), puis dans la console Firebase : Authentication > Sign-in method > « Anonyme » activé. Fermez et rouvrez l'app.",
+  "lent-firestore":
+    "La connexion est faite, mais Firestore ne répond pas. Dans la console Firebase : Firestore Database > vérifiez que la base existe (sinon « Créer une base de données »), puis Règles > collez firestore.rules > Publier. Vérifiez aussi le réseau (Wi-Fi d'entreprise ou VPN).",
   unavailable: "Firebase est injoignable (réseau). Les changements seront envoyés au retour du réseau.",
 };
 
 /** État de la synchronisation Firebase, avec la cause exacte en cas de problème. */
 export function EtatSynchro() {
-  const { etat, detail, derniere, enLigne } = useSync();
+  const { etat, etape, detail, derniere, enLigne } = useSync();
   const bureau = useChronos((s) => s.parametres.bureau);
   let icone = <Cloud className="size-3.5 text-green-700" aria-hidden="true" />;
   let texte = "Synchronisé avec Firebase";
@@ -179,6 +183,10 @@ export function EtatSynchro() {
     icone = <TriangleAlert className="size-3.5 text-red-700" aria-hidden="true" />;
     texte = "Synchro Firebase en erreur";
     probleme = true;
+  } else if (etat === "lent") {
+    icone = <TriangleAlert className="size-3.5 text-amber-700" aria-hidden="true" />;
+    texte = etape === "auth" ? "Firebase ne répond pas (connexion)" : "Firestore ne répond pas";
+    probleme = true;
   } else if (!enLigne) {
     icone = <CloudOff className="size-3.5 text-amber-700" aria-hidden="true" />;
     texte = "Hors ligne : envoi au retour du réseau";
@@ -190,7 +198,7 @@ export function EtatSynchro() {
     texte = "Entrez un code de bureau pour partager les données";
     probleme = true;
   }
-  const cle = etat === "non-configure" ? "non-configure" : detail.toLowerCase();
+  const cle = etat === "non-configure" ? "non-configure" : etat === "lent" ? `lent-${etape}` : detail.toLowerCase();
   const aide = AIDE[cle] ?? (detail ? `Code d'erreur : ${detail}` : "");
   return (
     <Popover>

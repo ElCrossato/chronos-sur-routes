@@ -16,10 +16,12 @@ import { codeBureau, useChronos, type Donnees, type Parametres, type RtaRun } fr
 
 /* ---------- État de la synchro (affiché en bas de l'écran) ---------- */
 
-export type EtatSync = "non-configure" | "connexion" | "auth-refusee" | "ok" | "envoi" | "erreur";
+export type EtatSync = "non-configure" | "connexion" | "auth-refusee" | "ok" | "envoi" | "erreur" | "lent";
+export type Etape = "auth" | "firestore";
 
 interface SyncStore {
   etat: EtatSync;
+  etape: Etape;
   detail: string;
   derniere: number | null;
   enLigne: boolean;
@@ -27,6 +29,7 @@ interface SyncStore {
 
 export const useSync = create<SyncStore>(() => ({
   etat: firebaseActif ? "connexion" : "non-configure",
+  etape: "auth",
   detail: "",
   derniere: null,
   enLigne: typeof navigator === "undefined" ? true : navigator.onLine,
@@ -77,6 +80,7 @@ function ecouter(bureau: string) {
     ecoutes.push(
       onSnapshot(
         collection(base, c),
+        { includeMetadataChanges: true },
         (snap) => {
           const rows = snap.docs.map((d) => depuisFs(c, d.data()));
           distant = true;
@@ -90,22 +94,28 @@ function ecouter(bureau: string) {
   }
 }
 
-async function pousser(prev: Donnees, next: Donnees) {
-  if (!db) return;
+/**
+ * Lance toutes les écritures d'un coup : elles sont appliquées tout de suite au cache local
+ * (visibles sur l'appareil, même hors ligne) et la promesse se termine quand Firebase les a reçues.
+ */
+function pousser(prev: Donnees, next: Donnees): Promise<unknown> {
+  if (!db) return Promise.resolve();
   const base = doc(db, "chronos_bureaux", idBureau(next.parametres.bureau));
+  const ecritures: Promise<unknown>[] = [];
   if (JSON.stringify(prev.parametres) !== JSON.stringify(next.parametres)) {
-    await setDoc(base, { parametres: next.parametres }, { merge: true });
+    ecritures.push(setDoc(base, { parametres: next.parametres }, { merge: true }));
   }
   for (const c of COLLS) {
     const avant = new Map((prev[c] as { id: string }[]).map((r) => [r.id, JSON.stringify(r)]));
     const apres = new Map((next[c] as { id: string }[]).map((r) => [r.id, r]));
     for (const [id, r] of apres) {
-      if (avant.get(id) !== JSON.stringify(r)) await setDoc(doc(base, c, id), versFs(c, r));
+      if (avant.get(id) !== JSON.stringify(r)) ecritures.push(setDoc(doc(base, c, id), versFs(c, r)));
     }
     for (const id of avant.keys()) {
-      if (!apres.has(id)) await deleteDoc(doc(base, c, id));
+      if (!apres.has(id)) ecritures.push(deleteDoc(doc(base, c, id)));
     }
   }
+  return Promise.all(ecritures);
 }
 
 const vide = (d: Donnees) =>
@@ -116,14 +126,16 @@ async function brancherBureauActif() {
   const etat = useChronos.getState();
   bureauCourant = etat.parametres.bureau;
   actifCourant = etat.actifId;
-  if (bureauCourant.trim()) await pousser(vide(etat), etat).catch(signalerErreur);
+  // Les écritures locales sont appliquées au cache avant l'écoute : rien n'est perdu.
+  const envoi = bureauCourant.trim() ? pousser(vide(etat), etat) : Promise.resolve();
   if (useChronos.getState().actifId === actifCourant) ecouter(bureauCourant);
+  await envoi.catch(signalerErreur);
 }
 
 /** Liste des bureaux déjà enregistrés dans Firebase (par n'importe quel appareil). */
 function ecouterListeBureaux() {
   if (!db) return;
-  onSnapshot(collection(db, "chronos_bureaux"), { next: (snap) => {
+  onSnapshot(collection(db, "chronos_bureaux"), { includeMetadataChanges: true }, { next: (snap) => {
     const liste: Parametres[] = [];
     for (const d of snap.docs) {
       const p = d.data().parametres as Partial<Parametres> | undefined;
@@ -141,13 +153,18 @@ export async function demarrerSync() {
     useSync.setState({ etat: "non-configure" });
     return;
   }
+  // Si rien ne répond après 20 s, on l'indique avec l'étape bloquée.
+  setTimeout(() => {
+    if (useSync.getState().etat === "connexion") useSync.setState({ etat: "lent" });
+  }, 20000);
   const { uid, erreur } = await connexion();
   if (!uid) {
     useSync.setState({ etat: "auth-refusee", detail: erreur ?? "" });
     return;
   }
-  await brancherBureauActif();
+  useSync.setState({ etape: "firestore" });
   ecouterListeBureaux();
+  brancherBureauActif().catch(signalerErreur);
   useChronos.subscribe((s, p) => {
     if (s.actifId !== actifCourant || s.parametres.bureau !== bureauCourant) {
       // Changement de bureau (ou de code de bureau) : on rebranche la synchro.
