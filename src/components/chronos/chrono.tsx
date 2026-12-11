@@ -20,6 +20,7 @@ import {
   enregistrerSecteur,
   km2,
   libelleSens,
+  momentSens,
   useChronos,
   v1,
   vitesse,
@@ -129,7 +130,7 @@ function ChronoActif({ gps }: { gps: EtatGps }) {
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             Artère {session.index + 1} de {session.file.length}
           </p>
-          <h2 id="chrono-titre" className="flex flex-wrap items-center gap-2 text-xl font-semibold">{art?.rue ?? "Artère supprimée"} {art && <BadgeMoment moment={art.moment} />}</h2>
+          <h2 id="chrono-titre" className="flex flex-wrap items-center gap-2 text-xl font-semibold">{art?.rue ?? "Artère supprimée"} {art && <BadgeMoment moment={momentSens(art, item.sens)} />}</h2>
           {art && <p className="text-sm">{libelleSens(art, item.sens)}</p>}
         </div>
         <Cadran temps={duree(sec)} secondes={sec} progression={null} legende={`${km2(km)} km prévus`} enPause={enPause} />
@@ -238,7 +239,7 @@ function LanceurArteres() {
       <ul className="flex flex-col gap-2" aria-label="Artères disponibles">
         {arteres.map((a) => (
           <li key={a.id} className="rounded-md border p-2">
-            <p className="flex flex-wrap items-center gap-2 font-medium">{a.rue} <BadgeMoment moment={a.moment} /></p>
+            <p className="font-medium">{a.rue}</p>
             <div className="mt-1 grid gap-1">
               {(["AB", "BA"] as Sens[]).map((s) => {
                 const i = pos(a.id, s);
@@ -253,6 +254,7 @@ function LanceurArteres() {
                     <span className={`grid size-6 shrink-0 place-items-center rounded-full border text-xs font-semibold ${i >= 0 ? "border-primary bg-primary text-primary-foreground" : ""}`}>
                       {i >= 0 ? i + 1 : ""}
                     </span>
+                    <BadgeMoment moment={momentSens(a, s)} />
                     <span className="min-w-0 flex-1">{libelleSens(a, s)}</span>
                     <span className="font-mono text-xs">{km2(s === "AB" ? a.kmAB : a.kmBA)} km</span>
                   </button>

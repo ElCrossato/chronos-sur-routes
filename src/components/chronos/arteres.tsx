@@ -20,6 +20,7 @@ import {
   v1,
   vitesse,
   libelleMoment,
+  momentSens,
   type Artere,
   type Moment,
   type ArtereRun,
@@ -49,7 +50,7 @@ function Formulaire({ initial, onFini }: { initial: Artere | null; onFini: () =>
     kmAB: initial ? String(initial.kmAB).replace(".", ",") : "",
     kmBA: initial ? String(initial.kmBA).replace(".", ",") : "",
   });
-  const [moment, setMoment] = useState<Moment | null>(initial?.moment ?? null);
+  const [sensAM, setSensAM] = useState<Sens | null>(initial?.sensAM ?? null);
   const [calcul, setCalcul] = useState(false);
   const num = (v: string) => Number(v.replace(",", "."));
   const calculerGoogle = async () => {
@@ -66,7 +67,7 @@ function Formulaire({ initial, onFini }: { initial: Artere | null; onFini: () =>
       setCalcul(false);
     }
   };
-  const valide = f.rue.trim() && f.interA.trim() && f.interB.trim() && num(f.kmAB) > 0 && num(f.kmBA) > 0 && moment !== null;
+  const valide = f.rue.trim() && f.interA.trim() && f.interB.trim() && num(f.kmAB) > 0 && num(f.kmBA) > 0 && sensAM !== null;
   const brouillon: Artere = { id: "x", rue: f.rue, interA: f.interA, interB: f.interB, kmAB: 0, kmBA: 0 };
   const soumettre = (e: FormEvent) => {
     e.preventDefault();
@@ -78,8 +79,8 @@ function Formulaire({ initial, onFini }: { initial: Artere | null; onFini: () =>
       interB: f.interB.trim(),
       kmAB: arrondi2(num(f.kmAB)),
       kmBA: arrondi2(num(f.kmBA)),
-      // Firestore refuse les champs « undefined » : on n'ajoute moment que s'il est choisi.
-      ...(moment ? { moment } : {}),
+      // Firestore refuse les champs « undefined » : on n'ajoute sensAM que s'il est choisi.
+      ...(sensAM ? { sensAM } : {}),
     };
     maj((d) => ({ ...d, arteres: initial ? d.arteres.map((x) => (x.id === a.id ? a : x)) : [...d.arteres, a] }));
     toast.success(initial ? "Artère modifiée" : "Artère ajoutée");
@@ -103,22 +104,29 @@ function Formulaire({ initial, onFini }: { initial: Artere | null; onFini: () =>
         {champ("kmBA", "Distance B → A (km)", { inputMode: "decimal", required: true, placeholder: "0,00" })}
       </div>
       <fieldset className="grid gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">À chronométrer en</legend>
-        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="À chronométrer en">
-          {(["AM", "PM"] as Moment[]).map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              aria-checked={moment === m}
-              onClick={() => setMoment(m)}
-              className="min-h-11 rounded-md border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-foreground"
-            >
-              {libelleMoment(m)}
-            </button>
-          ))}
+        <legend className="mb-1.5 text-sm font-medium">Quel sens est chronométré en avant-midi (AM) ?</legend>
+        <div className="grid gap-2" role="radiogroup" aria-label="Sens chronométré en avant-midi">
+          {(["AB", "BA"] as Sens[]).map((s) => {
+            const a = f.interA.trim() || "A";
+            const b = f.interB.trim() || "B";
+            const am = s === "AB" ? `${a} → ${b}` : `${b} → ${a}`;
+            const pm = s === "AB" ? `${b} → ${a}` : `${a} → ${b}`;
+            return (
+              <button
+                key={s}
+                type="button"
+                role="radio"
+                aria-checked={sensAM === s}
+                onClick={() => setSensAM(s)}
+                className="flex min-h-11 flex-col items-start gap-0.5 rounded-md border px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-ring aria-checked:border-primary aria-checked:bg-accent"
+              >
+                <span className="flex flex-wrap items-center gap-2"><BadgeMoment moment="AM" /> <span className="font-medium">{s === "AB" ? "A → B" : "B → A"}</span> <span className="text-muted-foreground">{am}</span></span>
+                <span className="flex flex-wrap items-center gap-2"><BadgeMoment moment="PM" /> <span className="font-medium">{s === "AB" ? "B → A" : "A → B"}</span> <span className="text-muted-foreground">{pm}</span></span>
+              </button>
+            );
+          })}
         </div>
-        {moment === null && <p className="text-xs text-muted-foreground">Choisissez AM ou PM.</p>}
+        {sensAM === null && <p className="text-xs text-muted-foreground">Choisissez le sens AM ; l'autre sens sera PM.</p>}
       </fieldset>
       {googleActif && (
         <Button type="button" variant="secondary" disabled={calcul || !(f.rue.trim() && f.interA.trim() && f.interB.trim())} onClick={calculerGoogle}>
@@ -145,7 +153,7 @@ function Formulaire({ initial, onFini }: { initial: Artere | null; onFini: () =>
   );
 }
 
-export function BadgeMoment({ moment }: { moment?: Moment }) {
+export function BadgeMoment({ moment }: { moment?: Moment | null }) {
   if (!moment) return <span className="rounded border border-dashed px-1.5 py-0.5 text-xs font-normal text-muted-foreground">AM/PM ?</span>;
   return (
     <span
@@ -227,7 +235,7 @@ export function PanneauArteres() {
             <li key={a.id} className="rounded-lg border bg-card p-3">
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
-                  <h3 className="flex flex-wrap items-center gap-2 font-semibold">{a.rue} <BadgeMoment moment={a.moment} /></h3>
+                  <h3 className="font-semibold">{a.rue}</h3>
                   <p className="text-xs text-muted-foreground">{a.interA} ↔ {a.interB}</p>
                 </div>
                 <Button variant="ghost" size="icon" aria-label={`Modifier ${a.rue}`} onClick={() => setEdition(a)}><Pencil aria-hidden="true" /></Button>
@@ -236,7 +244,7 @@ export function PanneauArteres() {
               {(["AB", "BA"] as Sens[]).map((s) => (
                 <div key={s} className="mt-3 border-t pt-2">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                    <span className="font-medium">{libelleSens(a, s)}</span>
+                    <span className="flex flex-wrap items-center gap-2 font-medium"><BadgeMoment moment={momentSens(a, s)} /> {libelleSens(a, s)}</span>
                     <span className="flex items-center gap-2">
                       <span className="font-mono">{km2(s === "AB" ? a.kmAB : a.kmBA)} km</span>
                       <a href={lienGoogleMaps(a, s, ville)} target="_blank" rel="noopener noreferrer" aria-label={`Voir ${libelleSens(a, s)} dans Google Maps (nouvel onglet)`} className="text-primary">

@@ -15,6 +15,8 @@ export type Sens = "AB" | "BA";
 /** Moment de la journée où l'artère doit être chronométrée. */
 export type Moment = "AM" | "PM";
 export const libelleMoment = (m: Moment) => (m === "AM" ? "Avant-midi (AM)" : "Après-midi (PM)");
+/** AM ou PM pour un sens de l'artère (null si pas encore choisi). */
+export const momentSens = (a: { sensAM?: Sens }, s: Sens): Moment | null => (a.sensAM ? (s === a.sensAM ? "AM" : "PM") : null);
 
 export interface Artere {
   id: string;
@@ -23,8 +25,8 @@ export interface Artere {
   interB: string;
   kmAB: number;
   kmBA: number;
-  /** AM ou PM ; absent pour les artères créées avant ce champ. */
-  moment?: Moment;
+  /** Sens chronométré en avant-midi (AM) ; l'autre sens est en après-midi (PM). */
+  sensAM?: Sens;
 }
 
 export interface ArtereRun {
