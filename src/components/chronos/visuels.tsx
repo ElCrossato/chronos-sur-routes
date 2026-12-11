@@ -1,5 +1,6 @@
 import { useId } from "react";
-import { Info, TriangleAlert } from "lucide-react";
+import { Cloud, CloudOff, Info, Loader2, TriangleAlert } from "lucide-react";
+import { useSync } from "@/lib/sync";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useChronos } from "@/lib/chronos";
 
@@ -145,17 +146,69 @@ export function NoteStockage() {
           Le stockage du navigateur est indisponible : les données restent en mémoire tant que la page est ouverte.
         </p>
       )}
-      <Popover>
-        <PopoverTrigger className="inline-flex w-fit items-center gap-1 rounded text-xs text-muted-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
-          <Info className="size-3.5" aria-hidden="true" />
-          Stocké dans ce navigateur
-        </PopoverTrigger>
-        <PopoverContent className="text-sm">
-          Les données ne sont pas partagées avec d'autres personnes, ne sont pas synchronisées avec d'autres appareils ou
-          navigateurs, sont visibles par toute personne utilisant ce profil de navigateur et sont supprimées si les données
-          du navigateur sont effacées.
-        </PopoverContent>
-      </Popover>
+      <EtatSynchro />
     </div>
+  );
+}
+
+const AIDE: Record<string, string> = {
+  "non-configure":
+    "Les clés Firebase ne sont pas dans cette version du site. Vérifiez les 6 secrets VITE_FIREBASE_… dans GitHub (Settings > Secrets and variables > Actions), puis relancez le déploiement.",
+  "auth/operation-not-allowed": "Dans la console Firebase : Authentication > Sign-in method > activez « Anonyme ».",
+  "auth/configuration-not-found": "Dans la console Firebase : ouvrez Authentication, cliquez « Commencer », puis activez la connexion « Anonyme ».",
+  "auth/api-key-not-valid.-please-pass-a-valid-api-key.": "La clé VITE_FIREBASE_API_KEY dans GitHub n'est pas la bonne. Copiez-la de la console Firebase (Paramètres du projet).",
+  "auth/unauthorized-domain": "Dans la console Firebase : Authentication > Settings > Domaines autorisés > ajoutez chronos-sur-routes.web.app.",
+  "permission-denied": "Firestore refuse l'accès. Publiez les règles du fichier firestore.rules (console Firebase > Firestore > Règles).",
+  "not-found": "La base Firestore n'existe pas encore. Console Firebase > Firestore Database > Créer une base de données.",
+  "failed-precondition": "La base Firestore n'est pas prête. Console Firebase > Firestore Database > Créer une base de données.",
+  unavailable: "Firebase est injoignable (réseau). Les changements seront envoyés au retour du réseau.",
+};
+
+/** État de la synchronisation Firebase, avec la cause exacte en cas de problème. */
+export function EtatSynchro() {
+  const { etat, detail, derniere, enLigne } = useSync();
+  const bureau = useChronos((s) => s.parametres.bureau);
+  let icone = <Cloud className="size-3.5 text-green-700" aria-hidden="true" />;
+  let texte = "Synchronisé avec Firebase";
+  let probleme = false;
+  if (etat === "non-configure") {
+    icone = <CloudOff className="size-3.5 text-red-700" aria-hidden="true" />;
+    texte = "Firebase non configuré : données sur cet appareil seulement";
+    probleme = true;
+  } else if (etat === "auth-refusee" || etat === "erreur") {
+    icone = <TriangleAlert className="size-3.5 text-red-700" aria-hidden="true" />;
+    texte = "Synchro Firebase en erreur";
+    probleme = true;
+  } else if (!enLigne) {
+    icone = <CloudOff className="size-3.5 text-amber-700" aria-hidden="true" />;
+    texte = "Hors ligne : envoi au retour du réseau";
+  } else if (etat === "connexion" || etat === "envoi") {
+    icone = <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />;
+    texte = etat === "connexion" ? "Connexion à Firebase…" : "Envoi à Firebase…";
+  } else if (!bureau.trim()) {
+    icone = <Info className="size-3.5 text-amber-700" aria-hidden="true" />;
+    texte = "Entrez un code de bureau pour partager les données";
+    probleme = true;
+  }
+  const cle = etat === "non-configure" ? "non-configure" : detail.toLowerCase();
+  const aide = AIDE[cle] ?? (detail ? `Code d'erreur : ${detail}` : "");
+  return (
+    <Popover>
+      <PopoverTrigger
+        className={`inline-flex w-fit items-center gap-1 rounded text-xs underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring ${probleme ? "font-medium text-red-800 dark:text-red-300" : "text-muted-foreground"}`}
+      >
+        {icone}
+        <span role="status">{texte}</span>
+      </PopoverTrigger>
+      <PopoverContent className="flex flex-col gap-2 text-sm">
+        <p>
+          Les données du bureau <b>{bureau.trim() || "?"}</b> sont gardées sur l'appareil (fonctionne sans réseau) et
+          partagées par Firebase avec tous les appareils qui choisissent le même code de bureau.
+        </p>
+        {aide && <p className="rounded-md bg-muted p-2">{aide}</p>}
+        {detail && <p className="font-mono text-xs text-muted-foreground">Code : {detail}</p>}
+        {derniere && <p className="text-xs text-muted-foreground">Dernière synchro : {new Date(derniere).toLocaleTimeString("fr-CA")}</p>}
+      </PopoverContent>
+    </Popover>
   );
 }

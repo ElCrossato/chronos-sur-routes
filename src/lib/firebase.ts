@@ -18,18 +18,18 @@ export const app = firebaseActif ? initializeApp(config) : null;
 export const db = app ? initializeFirestore(app, { localCache: persistentLocalCache() }) : null;
 export const auth = app ? getAuth(app) : null;
 
-export function connexion(): Promise<string | null> {
-  if (!auth) return Promise.resolve(null);
+export function connexion(): Promise<{ uid: string | null; erreur?: string }> {
+  if (!auth) return Promise.resolve({ uid: null, erreur: "non-configure" });
   return new Promise((resolve) => {
     const stop = onAuthStateChanged(auth, (u) => {
       if (u) {
         stop();
-        resolve(u.uid);
+        resolve({ uid: u.uid });
       }
     });
-    signInAnonymously(auth).catch(() => {
+    signInAnonymously(auth).catch((e: { code?: string }) => {
       stop();
-      resolve(null);
+      resolve({ uid: null, erreur: e?.code ?? "auth/inconnue" });
     });
   });
 }

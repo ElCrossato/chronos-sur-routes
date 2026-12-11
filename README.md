@@ -14,6 +14,7 @@ Application mobile (Android, installable depuis Chrome) pour les chronos de mesu
 - Enregistrées sur l'appareil (fonctionne sans réseau) **et** synchronisées dans Firestore :
   `chronos_bureaux/{BUREAU}` → sous-collections `arteres`, `arteresRuns`, `rtas`, `rtaRuns`.
 - Les agents qui entrent le même code de bureau partagent les mêmes artères, RTA et chronos.
+- En bas de l'écran, l'état de la synchro s'affiche : « Synchronisé avec Firebase », « Hors ligne », « Firebase non configuré » ou « Synchro Firebase en erreur ». Touchez-le pour voir la cause exacte et quoi corriger.
 
 ## Installation
 1. `npm install`

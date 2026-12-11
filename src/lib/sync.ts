@@ -10,8 +10,42 @@
  * pour retrouver les anciens chronos d'un autre bureau. Seul le bureau actif est synchronisé en continu.
  */
 import { collection, deleteDoc, doc, onSnapshot, setDoc, type Unsubscribe } from "firebase/firestore";
-import { connexion, db } from "./firebase";
+import { create } from "zustand";
+import { connexion, db, firebaseActif } from "./firebase";
 import { codeBureau, useChronos, type Donnees, type Parametres, type RtaRun } from "./chronos";
+
+/* ---------- État de la synchro (affiché en bas de l'écran) ---------- */
+
+export type EtatSync = "non-configure" | "connexion" | "auth-refusee" | "ok" | "envoi" | "erreur";
+
+interface SyncStore {
+  etat: EtatSync;
+  detail: string;
+  derniere: number | null;
+  enLigne: boolean;
+}
+
+export const useSync = create<SyncStore>(() => ({
+  etat: firebaseActif ? "connexion" : "non-configure",
+  detail: "",
+  derniere: null,
+  enLigne: typeof navigator === "undefined" ? true : navigator.onLine,
+}));
+
+if (typeof window !== "undefined") {
+  window.addEventListener("online", () => useSync.setState({ enLigne: true }));
+  window.addEventListener("offline", () => useSync.setState({ enLigne: false }));
+}
+
+const codeErreur = (e: unknown) => (e && typeof e === "object" && "code" in e ? String((e as { code: unknown }).code) : String(e));
+
+function signalerErreur(e: unknown) {
+  useSync.setState({ etat: "erreur", detail: codeErreur(e) });
+}
+
+function signalerOk() {
+  useSync.setState({ etat: "ok", detail: "", derniere: Date.now() });
+}
 
 type Coll = "arteres" | "arteresRuns" | "rtas" | "rtaRuns";
 const COLLS: Coll[] = ["arteres", "arteresRuns", "rtas", "rtaRuns"];
@@ -41,12 +75,17 @@ function ecouter(bureau: string) {
   const base = doc(db, "chronos_bureaux", idBureau(bureau));
   for (const c of COLLS) {
     ecoutes.push(
-      onSnapshot(collection(base, c), (snap) => {
-        const rows = snap.docs.map((d) => depuisFs(c, d.data()));
-        distant = true;
-        useChronos.getState().maj((dd) => ({ ...dd, [c]: rows }) as Donnees);
-        distant = false;
-      }),
+      onSnapshot(
+        collection(base, c),
+        (snap) => {
+          const rows = snap.docs.map((d) => depuisFs(c, d.data()));
+          distant = true;
+          useChronos.getState().maj((dd) => ({ ...dd, [c]: rows }) as Donnees);
+          distant = false;
+          if (!snap.metadata.fromCache) signalerOk();
+        },
+        signalerErreur,
+      ),
     );
   }
 }
@@ -77,14 +116,14 @@ async function brancherBureauActif() {
   const etat = useChronos.getState();
   bureauCourant = etat.parametres.bureau;
   actifCourant = etat.actifId;
-  if (bureauCourant.trim()) await pousser(vide(etat), etat).catch(() => undefined);
+  if (bureauCourant.trim()) await pousser(vide(etat), etat).catch(signalerErreur);
   if (useChronos.getState().actifId === actifCourant) ecouter(bureauCourant);
 }
 
 /** Liste des bureaux déjà enregistrés dans Firebase (par n'importe quel appareil). */
 function ecouterListeBureaux() {
   if (!db) return;
-  onSnapshot(collection(db, "chronos_bureaux"), (snap) => {
+  onSnapshot(collection(db, "chronos_bureaux"), { next: (snap) => {
     const liste: Parametres[] = [];
     for (const d of snap.docs) {
       const p = d.data().parametres as Partial<Parametres> | undefined;
@@ -93,23 +132,31 @@ function ecouterListeBureaux() {
       }
     }
     if (liste.length) useChronos.getState().importerBureaux(liste);
-  });
+    if (!snap.metadata.fromCache) signalerOk();
+  }, error: signalerErreur });
 }
 
 export async function demarrerSync() {
-  if (!db) return;
-  const uid = await connexion();
-  if (!uid) return;
+  if (!db) {
+    useSync.setState({ etat: "non-configure" });
+    return;
+  }
+  const { uid, erreur } = await connexion();
+  if (!uid) {
+    useSync.setState({ etat: "auth-refusee", detail: erreur ?? "" });
+    return;
+  }
   await brancherBureauActif();
   ecouterListeBureaux();
   useChronos.subscribe((s, p) => {
     if (s.actifId !== actifCourant || s.parametres.bureau !== bureauCourant) {
       // Changement de bureau (ou de code de bureau) : on rebranche la synchro.
-      brancherBureauActif().catch(() => undefined);
+      brancherBureauActif().catch(signalerErreur);
       return;
     }
     if (distant) return;
     if (s.actifId !== p.actifId) return;
-    pousser(p, s).catch(() => undefined);
+    useSync.setState({ etat: "envoi" });
+    pousser(p, s).then(signalerOk, signalerErreur);
   });
 }
