@@ -19,7 +19,7 @@ import {
   type Sens,
 } from "@/lib/chronos";
 import { ChoixBureau } from "./bureaux";
-import { moyenneArtere } from "./arteres";
+import { BadgeMoment, moyenneArtere } from "./arteres";
 import { TraceAuto as Trace } from "./carte-google";
 
 const jourCle = (iso: string) => {
@@ -58,7 +58,7 @@ export function PanneauRapport() {
     l.push("=== ARTÈRES PRINCIPALES ===");
     for (const a of arteresAvec) {
       const rs = aR.filter((r) => r.artereId === a.id);
-      l.push(`${a.rue} (${a.interA} ↔ ${a.interB})`);
+      l.push(`${a.rue} (${a.interA} ↔ ${a.interB})${a.moment ? ` — ${a.moment}` : ""}`);
       for (const s of ["AB", "BA"] as Sens[]) {
         for (const r of rs.filter((x) => x.sens === s)) {
           l.push(`  ${libelleSens(a, s)} | ${dateFr(r.debut)} ${heureFr(r.debut)}-${heureFr(r.fin)} | ${km2(r.km)} km | ${duree(r.dureeSec)} | ${v1(vitesse(r.km, r.dureeSec))} km/h`);
@@ -140,7 +140,7 @@ export function PanneauRapport() {
             const m = moyenneArtere(rs);
             return (
               <div key={a.id} className="mb-3 break-inside-avoid">
-                <p className="font-semibold">{a.rue} <span className="font-normal text-muted-foreground">({a.interA} ↔ {a.interB})</span></p>
+                <p className="font-semibold">{a.rue} <BadgeMoment moment={a.moment} /> <span className="font-normal text-muted-foreground">({a.interA} ↔ {a.interB})</span></p>
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b text-left">

@@ -3,7 +3,7 @@
 Application mobile (Android, installable depuis Chrome) pour les chronos de mesure des itinéraires de Postes Canada :
 
 - **Bureau et équipe** : bureau (ex. B145), dépôt (ex. Aéroport 1), ville, agent 1 et agent 2.
-- **Artères principales** : rue/boulevard + intersection A et B. La distance de chaque sens (A → B et B → A) est calculée automatiquement par **Google Maps** (2 décimales) et peut être corrigée à la main.
+- **Artères principales** : rue/boulevard + intersection A et B. La distance de chaque sens (A → B et B → A) est calculée automatiquement par **Google Maps** (2 décimales) et peut être corrigée à la main. Chaque artère indique si elle doit être chronométrée en **avant-midi (AM)** ou en **après-midi (PM)** (choix obligatoire à la création, étiquette visible partout et dans le rapport).
 - **Chrono d'artères** : choix d'une ou plusieurs artères/sens dans l'ordre voulu, **Commencer**, **Pause/Reprendre**, **Suivant** (enregistre le temps et repart à 0 pour l'artère suivante), **Arrêter** pour la dernière.
 - **Secteurs (RTA)** : mètres GéoRoute, boîtes à relais, SLB, BPCOM, PickUp client. Calcul automatique : distance = 10 % des mètres GéoRoute divisé par 2 ; arrêts = 10 % de chaque type (arrondis à l'unité supérieure).
 - **Chrono de secteur** : choix du RTA, avec ou sans arrêts, le GPS mesure la distance parcourue ; le chrono **s'arrête automatiquement** quand la distance est atteinte et garde le trajet.

@@ -19,7 +19,9 @@ import {
   useChronos,
   v1,
   vitesse,
+  libelleMoment,
   type Artere,
+  type Moment,
   type ArtereRun,
   type Sens,
 } from "@/lib/chronos";
@@ -47,6 +49,7 @@ function Formulaire({ initial, onFini }: { initial: Artere | null; onFini: () =>
     kmAB: initial ? String(initial.kmAB).replace(".", ",") : "",
     kmBA: initial ? String(initial.kmBA).replace(".", ",") : "",
   });
+  const [moment, setMoment] = useState<Moment | null>(initial?.moment ?? null);
   const [calcul, setCalcul] = useState(false);
   const num = (v: string) => Number(v.replace(",", "."));
   const calculerGoogle = async () => {
@@ -63,7 +66,7 @@ function Formulaire({ initial, onFini }: { initial: Artere | null; onFini: () =>
       setCalcul(false);
     }
   };
-  const valide = f.rue.trim() && f.interA.trim() && f.interB.trim() && num(f.kmAB) > 0 && num(f.kmBA) > 0;
+  const valide = f.rue.trim() && f.interA.trim() && f.interB.trim() && num(f.kmAB) > 0 && num(f.kmBA) > 0 && moment !== null;
   const brouillon: Artere = { id: "x", rue: f.rue, interA: f.interA, interB: f.interB, kmAB: 0, kmBA: 0 };
   const soumettre = (e: FormEvent) => {
     e.preventDefault();
@@ -75,6 +78,8 @@ function Formulaire({ initial, onFini }: { initial: Artere | null; onFini: () =>
       interB: f.interB.trim(),
       kmAB: arrondi2(num(f.kmAB)),
       kmBA: arrondi2(num(f.kmBA)),
+      // Firestore refuse les champs « undefined » : on n'ajoute moment que s'il est choisi.
+      ...(moment ? { moment } : {}),
     };
     maj((d) => ({ ...d, arteres: initial ? d.arteres.map((x) => (x.id === a.id ? a : x)) : [...d.arteres, a] }));
     toast.success(initial ? "Artère modifiée" : "Artère ajoutée");
@@ -97,6 +102,24 @@ function Formulaire({ initial, onFini }: { initial: Artere | null; onFini: () =>
         {champ("kmAB", "Distance A → B (km)", { inputMode: "decimal", required: true, placeholder: "0,00" })}
         {champ("kmBA", "Distance B → A (km)", { inputMode: "decimal", required: true, placeholder: "0,00" })}
       </div>
+      <fieldset className="grid gap-1.5">
+        <legend className="mb-1.5 text-sm font-medium">À chronométrer en</legend>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="À chronométrer en">
+          {(["AM", "PM"] as Moment[]).map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={moment === m}
+              onClick={() => setMoment(m)}
+              className="min-h-11 rounded-md border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-foreground"
+            >
+              {libelleMoment(m)}
+            </button>
+          ))}
+        </div>
+        {moment === null && <p className="text-xs text-muted-foreground">Choisissez AM ou PM.</p>}
+      </fieldset>
       {googleActif && (
         <Button type="button" variant="secondary" disabled={calcul || !(f.rue.trim() && f.interA.trim() && f.interB.trim())} onClick={calculerGoogle}>
           {calcul ? <Loader2 className="animate-spin" aria-hidden="true" /> : <MapPinned aria-hidden="true" />}
@@ -119,6 +142,18 @@ function Formulaire({ initial, onFini }: { initial: Artere | null; onFini: () =>
         <Button type="button" variant="ghost" onClick={onFini}>Annuler</Button>
       </div>
     </form>
+  );
+}
+
+export function BadgeMoment({ moment }: { moment?: Moment }) {
+  if (!moment) return <span className="rounded border border-dashed px-1.5 py-0.5 text-xs font-normal text-muted-foreground">AM/PM ?</span>;
+  return (
+    <span
+      className={`rounded px-1.5 py-0.5 text-xs font-semibold ${moment === "AM" ? "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100" : "bg-indigo-100 text-indigo-900 dark:bg-indigo-900/40 dark:text-indigo-100"}`}
+      title={libelleMoment(moment)}
+    >
+      {moment}
+    </span>
   );
 }
 
@@ -192,7 +227,7 @@ export function PanneauArteres() {
             <li key={a.id} className="rounded-lg border bg-card p-3">
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
-                  <h3 className="font-semibold">{a.rue}</h3>
+                  <h3 className="flex flex-wrap items-center gap-2 font-semibold">{a.rue} <BadgeMoment moment={a.moment} /></h3>
                   <p className="text-xs text-muted-foreground">{a.interA} ↔ {a.interB}</p>
                 </div>
                 <Button variant="ghost" size="icon" aria-label={`Modifier ${a.rue}`} onClick={() => setEdition(a)}><Pencil aria-hidden="true" /></Button>

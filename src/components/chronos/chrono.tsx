@@ -27,6 +27,7 @@ import {
 } from "@/lib/chronos";
 import { Cadran, Trace } from "./visuels";
 import { ChoixBureau } from "./bureaux";
+import { BadgeMoment } from "./arteres";
 
 export type EtatGps = "inactif" | "recherche" | "actif" | "refuse" | "indisponible";
 
@@ -128,7 +129,7 @@ function ChronoActif({ gps }: { gps: EtatGps }) {
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             Artère {session.index + 1} de {session.file.length}
           </p>
-          <h2 id="chrono-titre" className="text-xl font-semibold">{art?.rue ?? "Artère supprimée"}</h2>
+          <h2 id="chrono-titre" className="flex flex-wrap items-center gap-2 text-xl font-semibold">{art?.rue ?? "Artère supprimée"} {art && <BadgeMoment moment={art.moment} />}</h2>
           {art && <p className="text-sm">{libelleSens(art, item.sens)}</p>}
         </div>
         <Cadran temps={duree(sec)} secondes={sec} progression={null} legende={`${km2(km)} km prévus`} enPause={enPause} />
@@ -237,7 +238,7 @@ function LanceurArteres() {
       <ul className="flex flex-col gap-2" aria-label="Artères disponibles">
         {arteres.map((a) => (
           <li key={a.id} className="rounded-md border p-2">
-            <p className="font-medium">{a.rue}</p>
+            <p className="flex flex-wrap items-center gap-2 font-medium">{a.rue} <BadgeMoment moment={a.moment} /></p>
             <div className="mt-1 grid gap-1">
               {(["AB", "BA"] as Sens[]).map((s) => {
                 const i = pos(a.id, s);
