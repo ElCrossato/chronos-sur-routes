@@ -46,61 +46,60 @@ jobs:
 
       - name: Synchroniser Capacitor
         run: npx cap sync android
-      
+
       - name: Installer la nouvelle icone Android
         run: |
           python3 -m pip install --user Pillow
           python3 - <<'PY'
-          from PIL import Image
           from pathlib import Path
+          from PIL import Image
 
-          image = Image.open("public/chronos-icon.png").convert("RGBA")
-
-          tailles = {
-              "mipmap-mdpi": 48,
-              "mipmap-hdpi": 72,
-              "mipmap-xhdpi": 96,
-              "mipmap-xxhdpi": 144,
-              "mipmap-xxxhdpi": 192,
-          }
-
+          source = Path("public/chronos-icon.png")
+          if not source.is_file():
+              raise SystemExit("Fichier manquant : public/chronos-icon.png")
+          image = Image.open(source).convert("RGBA")
           base = Path("android/app/src/main/res")
+          tailles = {
+              "mdpi": 48,
+              "hdpi": 72,
+              "xhdpi": 96,
+              "xxhdpi": 144,
+              "xxxhdpi": 192,
+          }
+          for densite, taille in tailles.items():
+              dossier = base / f"mipmap-{densite}"
+              dossier.mkdir(parents=True, exist_ok=True)
+              icone = image.resize((taille, taille), Image.Resampling.LANCZOS)
+              icone.save(dossier / "ic_launcher.png")
+              icone.save(dossier / "ic_launcher_round.png")
 
-          for dossier, taille in tailles.items():
-              destination = base / dossier
-              destination.mkdir(parents=True, exist_ok=True)
+              # Image adaptee au masque Android : conserver une marge de securite.
+              cote = round(taille * 108 / 48)
+              interieur = round(cote * 0.66)
+              visuel = image.resize((interieur, interieur), Image.Resampling.LANCZOS)
+              calque = Image.new("RGBA", (cote, cote), (0, 0, 0, 0))
+              calque.alpha_composite(visuel, ((cote - interieur) // 2, (cote - interieur) // 2))
+              calque.save(dossier / "ic_launcher_foreground.png")
 
-              icone = image.resize(
-                  (taille, taille),
-                  Image.Resampling.LANCZOS
-              )
-
-              icone.save(destination / "ic_launcher.png")
-              icone.save(destination / "ic_launcher_round.png")
-          # Remplacer aussi les icones adaptatives Android
-          from xml.sax.saxutils import escape
-
+          drawable = base / "drawable"
+          drawable.mkdir(parents=True, exist_ok=True)
+          (drawable / "chronos_icon_background.xml").write_text(
+              '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">'
+              '<solid android:color="#991b1b"/></shape>', encoding="utf-8"
+          )
           adaptive = base / "mipmap-anydpi-v26"
           adaptive.mkdir(parents=True, exist_ok=True)
-
           for nom in ("ic_launcher", "ic_launcher_round"):
               (adaptive / f"{nom}.xml").write_text(
                   '<?xml version="1.0" encoding="utf-8"?>\n'
                   '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
-                  '    <background android:drawable="@color/ic_launcher_background"/>\n'
-                  '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n'
-                  '</adaptive-icon>\n',
-                  encoding="utf-8"
+                  '  <background android:drawable="@drawable/chronos_icon_background"/>\n'
+                  '  <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n'
+                  '</adaptive-icon>\n', encoding="utf-8"
               )
-
-          for dossier, taille in tailles.items():
-              destination = base / dossier
-              image.resize(
-                  (taille, taille),
-                  Image.Resampling.LANCZOS
-              ).save(destination / "ic_launcher_foreground.png")
+          print("Icones Android generees avec succes")
           PY
-          
+
       - name: Construire APK
         run: |
           cd android
