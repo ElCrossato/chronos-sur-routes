@@ -77,7 +77,28 @@ jobs:
 
               icone.save(destination / "ic_launcher.png")
               icone.save(destination / "ic_launcher_round.png")
+          # Remplacer aussi les icones adaptatives Android
+          from xml.sax.saxutils import escape
 
+          adaptive = base / "mipmap-anydpi-v26"
+          adaptive.mkdir(parents=True, exist_ok=True)
+
+          for nom in ("ic_launcher", "ic_launcher_round"):
+              (adaptive / f"{nom}.xml").write_text(
+                  '<?xml version="1.0" encoding="utf-8"?>\n'
+                  '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                  '    <background android:drawable="@color/ic_launcher_background"/>\n'
+                  '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n'
+                  '</adaptive-icon>\n',
+                  encoding="utf-8"
+              )
+
+          for dossier, taille in tailles.items():
+              destination = base / dossier
+              image.resize(
+                  (taille, taille),
+                  Image.Resampling.LANCZOS
+              ).save(destination / "ic_launcher_foreground.png")
           PY
           
       - name: Construire APK
