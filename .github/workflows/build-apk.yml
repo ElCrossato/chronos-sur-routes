@@ -46,7 +46,40 @@ jobs:
 
       - name: Synchroniser Capacitor
         run: npx cap sync android
+      
+      - name: Installer la nouvelle icone Android
+        run: |
+          python3 -m pip install --user Pillow
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
 
+          image = Image.open("public/chronos-icon.png").convert("RGBA")
+
+          tailles = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+
+          base = Path("android/app/src/main/res")
+
+          for dossier, taille in tailles.items():
+              destination = base / dossier
+              destination.mkdir(parents=True, exist_ok=True)
+
+              icone = image.resize(
+                  (taille, taille),
+                  Image.Resampling.LANCZOS
+              )
+
+              icone.save(destination / "ic_launcher.png")
+              icone.save(destination / "ic_launcher_round.png")
+
+          PY
+          
       - name: Construire APK
         run: |
           cd android
